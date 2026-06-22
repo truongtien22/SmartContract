@@ -14,13 +14,3 @@ class Invoice(Base):
     merchant_id = Column(Integer, ForeignKey("users.id"))
 
     merchant = relationship("User", back_populates="invoices")
-
-class Payment(Base):
-    __tablename__ = "payments"
-
-    id = Column(Integer, primary_key=True, index=True)
-    from_wallet = Column(String, nullable=False)
-    to_wallet = Column(String, nullable=False)
-    amount = Column(Float, nullable=False)
-    tx_hash = Column(String, nullable=False)
-    status = Column(String, nullable=False)

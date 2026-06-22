@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-
 from app.database import get_db
 from app.models.invoice import Invoice
 from app.schemas.invoice_schema import CompletePayRequest
@@ -19,25 +18,38 @@ def pay_invoice(invoice_id: int, data: CompletePayRequest, db: Session = Depends
     try:
         merchant_wallet = "GAYSM32TBS6I2VPAFC6M7POO4EYW6Q4PCHDK3J3GVM4ZHBOMD4IOV6V6"
 
-        # Gọi StellarService xử lý lệnh thanh toán Auto-Swap On-chain cực xịn
-        tx_hash = StellarService.execute_path_payment_swap(
+        # Gọi StellarService gửi XLM trực tiếp
+        payment_result = StellarService.send_xlm_payment(
             secret_key=data.sender_secret,
             destination_wallet=merchant_wallet,
-            usdc_amount=invoice.amount,
-            xlm_max_pay=data.xlm_amount_pay
+            amount=data.xlm_amount_pay
         )
 
+        tx_hash = payment_result["tx_hash"]
         invoice.status = "PAID"
         invoice.tx_hash = tx_hash
+        from app.models.payment import Payment
+
+        payment = Payment(
+            invoice_id=invoice.id,
+            from_wallet=payment_result["from_wallet"],
+            to_wallet=payment_result["to_wallet"],
+            amount=payment_result["amount"],
+            tx_hash=tx_hash,
+            status="SUCCESS"
+        )
+
+        db.add(payment)
         db.commit()
 
         return {
-            "message": "Thanh toán Auto-Swap XLM -> USDC thành công hoàn tất!",
+            "message": "Thanh toán XLM -> XLM thành công!",
             "invoice_id": invoice.id,
             "status": "PAID",
             "tx_hash": tx_hash,
-            "explorer_url": f"https://stellar.expert{tx_hash}"
+            "explorer_url": f"https://stellar.expert/explorer/testnet/tx/{tx_hash}"
         }
 
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Giao dịch Auto-Swap thất bại: {str(e)}")
+        print("Error detail:", e)  # log chi tiết lỗi ra console
+        raise HTTPException(status_code=400, detail=f"Giao dịch XLM thất bại: {str(e)}")
